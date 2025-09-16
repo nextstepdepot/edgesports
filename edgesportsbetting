@@ -1,0 +1,97 @@
+edge-sports/
+├── backend/
+│   ├── app/
+│   │   ├── main.py
+│   │   └── api/
+│   │       └── routes.py
+│   ├── requirements.txt
+│   └── Dockerfile
+├── frontend/
+│   ├── public/
+│   ├── src/
+│   │   └── App.jsx
+│   ├── package.json
+│   └── Dockerfile
+├── docker-compose.yml
+├── render.yaml
+└── .env
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from app.api import routes
+import os
+
+app = FastAPI(title="EdgeSports API")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(routes.router)
+
+@app.get("/")
+def root():
+    return {"status": "EdgeSports API running"}
+
+# Load your API key
+ODDS_API_KEY = os.getenv('ODDS_API_KEY')
+from fastapi import APIRouter
+import os, requests
+
+router = APIRouter()
+ODDS_API_KEY = os.getenv('ODDS_API_KEY')
+
+@router.get("/leagues")
+def get_leagues():
+    return ["NFL", "NBA", "MLB", "NHL", "NCAAF", "NCAAB", "Soccer", "Tennis", "Esports"]
+
+@router.get("/picks")
+def get_picks():
+    url = f'https://api.the-odds-api.com/v4/sports/?apiKey={ODDS_API_KEY}'
+    try:
+        response = requests.get(url)
+        data = response.json()
+    except Exception as e:
+        data = [{"error": str(e)}]
+    return data
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+requests==2.32.3
+python-dotenv==1.0.0
+FROM python:3.11-slim
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY ./app ./app
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+ODDS_API_KEY=2d6eca54db609990fe23a010b1208924
+import React, { useEffect, useState } from 'react';
+
+function App() {
+  const [leagues, setLeagues] = useState([]);
+  const [picks, setPicks] = useState([]);
+
+  useEffect(() => {
+    fetch('http://localhost:8000/leagues')
+      .then(res => res.json())
+      .then(data => setLeagues(data));
+    fetch('http://localhost:8000/picks')
+      .then(res => res.json())
+      .then(data => setPicks(data));
+  }, []);
+
+  return (
+    <div>
+      <h1>EdgeSports</h1>
+      <h2>Leagues</h2>
+      <ul>{leagues.map(l => <li key={l}>{l}</li>)}</ul>
+      <h2>Picks</h2>
+      <pre>{JSON.stringify(picks, null, 2)}</pre>
+    </div>
+  );
+}
+
+export default App;
